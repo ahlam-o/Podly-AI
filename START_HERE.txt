@@ -1,0 +1,21 @@
+PODLY AI — GUIDE DE DÉMARRAGE
+
+1. Installe Python 3 et Node.js sur Windows.
+2. Ouvre PowerShell dans le dossier podly-ai.
+3. Copie les exemples de configuration :
+   Copy-Item backend\.env.example backend\.env
+   Copy-Item frontend\.env.example frontend\.env.local
+4. Ouvre backend\.env et ajoute ta clé IA (Groq, OpenAI ou Gemini).
+   Ne partage jamais ce fichier ni ta clé.
+5. Dans un premier terminal :
+   cd backend
+   python -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+   .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+6. Dans un deuxième terminal, depuis le dossier podly-ai :
+   cd frontend
+   npm install
+   npm run dev
+7. Ouvre http://localhost:3000
+
+La base de données, les médias uploadés, les clés et les dépendances déjà installées ne sont pas inclus dans ce ZIP.
