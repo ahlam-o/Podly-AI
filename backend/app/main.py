@@ -972,11 +972,20 @@ def post_discover_chat(body: DiscoverChatRequest) -> dict[str, Any]:
                 (session_id, title, body.mode, now, now),
             )
     else:
+        title = msg_text[:48].strip() + ("..." if len(msg_text) > 48 else "")
         with get_conn() as conn:
-            conn.execute(
+            cur = conn.execute(
                 "UPDATE discover_sessions SET updated_at = ?, mode = ? WHERE id = ?",
                 (now, body.mode, session_id),
             )
+            if cur.rowcount == 0:
+                conn.execute(
+                    """
+                    INSERT OR IGNORE INTO discover_sessions (id, title, mode, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (session_id, title, body.mode, now, now),
+                )
 
     pid = f"discover:{session_id}"
     _insert_chat_message(project_id=pid, role="user", content=msg_text)

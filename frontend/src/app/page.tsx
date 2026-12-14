@@ -220,7 +220,9 @@ export default function HomePage() {
 
     try {
       const res = await api.sendDiscoverChat(text, activeSessionId, modeOverride || mode, playlistMood);
-      setActiveSessionId(res.session.id);
+      if (res.session?.id) {
+        setActiveSessionId(res.session.id);
+      }
       setMessages((prev) => [...prev, res.assistant_message]);
       await refreshSidebarData();
     } catch (err) {

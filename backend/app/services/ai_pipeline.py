@@ -457,7 +457,7 @@ def _discover_chat_fallback(
         if tok not in stop_words and not tok.isdigit() and len(tok) > 1
     ]
 
-    # Map common French mood terms into effective search keywords for Deezer/iTunes
+    # Map common French mood/genre terms into effective search keywords for Deezer/iTunes
     mood_aliases = {
         "calme": "chill calm",
         "calmes": "chill calm",
@@ -480,6 +480,13 @@ def _discover_chat_fallback(
         "energique": "energetic workout",
         "drôle": "humour comédie",
         "drole": "humour comédie",
+        "rai": "rai algerien",
+        "raï": "rai algerien",
+        "chaabi": "chaabi algerien",
+        "arabe": "arabic music",
+        "oriental": "oriental music",
+        "classique": "classical piano",
+        "rap": "rap francais",
     }
 
     expanded: list[str] = []
