@@ -91,11 +91,6 @@ class ChatRequest(BaseModel):
     message: str
 
 
-class ApiKeyUpdateRequest(BaseModel):
-    provider: str  # "groq" | "openai" | "gemini"
-    api_key: str
-
-
 # ---------- Helpers ----------
 
 
@@ -365,47 +360,6 @@ def system_status() -> dict[str, Any]:
         "ffmpeg_binary": Path(ffmpeg_path).name if ffmpeg_path else None,
         **ai,
     }
-
-
-@app.post("/api/settings/keys")
-def save_api_key(body: ApiKeyUpdateRequest) -> dict[str, Any]:
-    provider_map = {
-        "groq": "GROQ_API_KEY",
-        "openai": "OPENAI_API_KEY",
-        "gemini": "GEMINI_API_KEY",
-    }
-    env_var = provider_map.get(body.provider.lower().strip())
-    if not env_var:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid provider. Choose 'groq', 'openai', or 'gemini'.",
-        )
-    key_val = body.api_key.strip()
-    if not key_val:
-        raise HTTPException(status_code=400, detail="API key cannot be empty.")
-
-    # Read existing .env or .env.example as template
-    template_path = ENV_PATH if ENV_PATH.exists() else ENV_PATH.parent / ".env.example"
-    lines = (
-        template_path.read_text(encoding="utf-8").splitlines()
-        if template_path.exists()
-        else []
-    )
-
-    updated = False
-    new_lines = []
-    for line in lines:
-        if line.strip().startswith(f"{env_var}="):
-            new_lines.append(f"{env_var}={key_val}")
-            updated = True
-        else:
-            new_lines.append(line)
-    if not updated:
-        new_lines.append(f"{env_var}={key_val}")
-
-    ENV_PATH.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
-    settings.reload()
-    return system_status()
 
 
 @app.get("/api/stats")
@@ -1040,10 +994,7 @@ def post_discover_chat(body: DiscoverChatRequest) -> dict[str, Any]:
             "playlist_mood": body.mood,
         }
     except AIConfigError as exc:
-        reply = (
-            f"Aucune clé API IA n'est configurée ({exc}). "
-            "Clique sur « Configure Key » en haut à droite pour enregistrer ta clé localement dans backend/.env."
-        )
+        reply = f"Recherche directe indisponible pour le moment ({exc})."
         payload = {"recommendations": [], "suggestions": []}
     except Exception as exc:
         reply = f"Erreur lors de la recherche : {exc}"

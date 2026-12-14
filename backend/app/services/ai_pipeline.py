@@ -423,12 +423,140 @@ Guidelines for action.type:
     return assistant_msg
 
 
+def _discover_chat_fallback(
+    user_message: str,
+    preferred_mode: str = "all",
+) -> dict[str, Any]:
+    """Direct keyword-based discovery using Deezer & Apple Podcasts when no LLM key is configured."""
+    lower = user_message.lower()
+    podcast_markers = ("podcast", "épisode", "episode", "émission", "interview")
+    music_markers = ("musique", "music", "chanson", "song", "morceau", "morceaux", "playlist", "lo-fi", "lofi", "album", "titre", "titres")
+
+    has_pod = any(w in lower for w in podcast_markers)
+    has_mus = any(w in lower for w in music_markers)
+    if has_pod and not has_mus:
+        media_kind = "podcast"
+    elif has_mus and not has_pod:
+        media_kind = "music"
+    elif preferred_mode in ("music", "podcast"):
+        media_kind = preferred_mode
+    else:
+        media_kind = "both"
+
+    stop_words = {
+        "crée", "cree", "créer", "creer", "moi", "une", "un", "des", "de", "du", "d",
+        "la", "le", "les", "l", "pour", "avec", "sans", "et", "ou", "en", "à", "a", "au", "aux",
+        "je", "tu", "il", "elle", "on", "nous", "vous", "me", "mon", "ma", "mes", "ce", "cette",
+        "veux", "cherche", "trouve", "propose", "playlist", "morceau", "morceaux", "chanson",
+        "chansons", "musique", "musiques", "podcast", "podcasts", "épisode", "episodes",
+        "écouter", "ecouter", "environ", "minutes", "minute", "min", "sur", "dans", "qui",
+        "the", "and", "for", "find", "create", "make", "give", "some", "music", "tracks", "songs",
+    }
+    tokens = [
+        tok for tok in re.findall(r"[a-zA-ZÀ-ÿ0-9-]+", lower)
+        if tok not in stop_words and not tok.isdigit() and len(tok) > 1
+    ]
+
+    # Map common French mood terms into effective search keywords for Deezer/iTunes
+    mood_aliases = {
+        "calme": "chill calm",
+        "calmes": "chill calm",
+        "détendre": "relax chill",
+        "detendre": "relax chill",
+        "doux": "soft acoustic",
+        "mélancoliques": "sad melancholic",
+        "melancoliques": "sad melancholic",
+        "triste": "sad acoustic",
+        "joyeux": "happy upbeat",
+        "joyeuse": "happy upbeat",
+        "positifs": "feel good upbeat",
+        "instrumentaux": "instrumental focus",
+        "concentré": "focus study",
+        "concentre": "focus study",
+        "étudier": "study lofi",
+        "etudier": "study lofi",
+        "courir": "workout running",
+        "énergique": "energetic workout",
+        "energique": "energetic workout",
+        "drôle": "humour comédie",
+        "drole": "humour comédie",
+    }
+
+    expanded: list[str] = []
+    for tok in tokens:
+        expanded.append(mood_aliases.get(tok, tok))
+    query = " ".join(expanded[:5]).strip()
+    if not query:
+        query = "chill lofi" if media_kind == "music" else "podcast français"
+    elif media_kind == "podcast" and "podcast" not in query:
+        query = f"{query} podcast"
+
+    candidates: list[dict[str, Any]] = []
+    seen_urls: set[str] = set()
+    if media_kind in ("podcast", "both"):
+        for item in search_podcasts(query, country="FR", limit=6):
+            if item["url"] not in seen_urls:
+                seen_urls.add(item["url"])
+                candidates.append(item)
+    if media_kind in ("music", "both"):
+        for item in search_music(query, country="FR", limit=6):
+            if item["url"] not in seen_urls:
+                seen_urls.add(item["url"])
+                candidates.append(item)
+
+    if not candidates:
+        fallback_q = "chill music" if media_kind == "music" else "podcast français"
+        fetcher = search_music if media_kind == "music" else search_podcasts
+        for item in fetcher(fallback_q, country="FR", limit=4):
+            if item["url"] not in seen_urls:
+                seen_urls.add(item["url"])
+                candidates.append(item)
+
+    final_recs: list[dict[str, Any]] = []
+    for base in candidates[:4]:
+        item = dict(base)
+        item["reason"] = f"Trouvé directement sur {item['source']}."
+        final_recs.append(item)
+
+    if not final_recs:
+        return {
+            "reply": "Je n'ai pas trouvé de résultat exact pour cette recherche. Essaie avec un genre ou une ambiance plus précise.",
+            "recommendations": [],
+            "suggestions": [
+                "Musique lo-fi calme pour étudier",
+                "Podcast humour en français",
+                "Playlist énergique pour courir",
+            ],
+        }
+
+    reply = (
+        f"Voici {len(final_recs)} morceaux sélectionnés pour toi :"
+        if media_kind == "music"
+        else f"Voici {len(final_recs)} podcasts sélectionnés pour toi :"
+        if media_kind == "podcast"
+        else f"Voici {len(final_recs)} recommandations pour toi :"
+    )
+    suggestions = (
+        ["Plus de lo-fi pour étudier", "Une playlist acoustique douce", "Des hits pour le sport"]
+        if media_kind == "music"
+        else ["Un podcast humour en français", "Un podcast culture & histoire", "Un podcast motivation"]
+    )
+    return {
+        "reply": reply,
+        "recommendations": final_recs,
+        "suggestions": suggestions,
+    }
+
+
 def discover_chat(
     history: list[dict[str, Any]],
     user_message: str,
     preferred_mode: str = "all",
 ) -> dict[str, Any]:
     """Conversational podcast & music discovery grounded in real search APIs."""
+    if not get_ai_status()["llm_configured"]:
+        return _discover_chat_fallback(user_message=user_message, preferred_mode=preferred_mode)
+
     convo_text = "\n".join(
         f"{m['role'].upper()}: {m['content']}" for m in history[-8:]
     )

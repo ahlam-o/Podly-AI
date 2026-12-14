@@ -11,6 +11,7 @@ __pycache__/
 *.pyc
 node_modules/
 frontend/.next/
+*.tsbuildinfo
 
 # Local data & media
 backend/podly.db

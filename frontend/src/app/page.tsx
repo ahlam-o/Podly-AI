@@ -10,7 +10,6 @@ import {
   Mic,
   ExternalLink,
   Plus,
-  KeyRound,
   Play,
   Pause,
   Clock,
@@ -25,7 +24,6 @@ import {
   Compass,
   RefreshCw,
 } from "lucide-react";
-import ApiKeyModal from "@/components/ApiKeyModal";
 import SplashScreen from "@/components/SplashScreen";
 import {
   DiscoverFavorite,
@@ -33,7 +31,6 @@ import {
   DiscoverPlaylist,
   DiscoverSession,
   DiscoveryRecommendation,
-  SystemStatus,
 } from "@/lib/types";
 import { api } from "@/lib/api";
 
@@ -102,8 +99,6 @@ export default function HomePage() {
 
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [status, setStatus] = useState<SystemStatus | null>(null);
-  const [keyModalOpen, setKeyModalOpen] = useState(false);
   const [playingPreviewUrl, setPlayingPreviewUrl] = useState<string | null>(
     null
   );
@@ -121,16 +116,14 @@ export default function HomePage() {
 
   const refreshSidebarData = useCallback(async () => {
     try {
-      const [sessList, favList, playlistList, st] = await Promise.all([
+      const [sessList, favList, playlistList] = await Promise.all([
         api.getDiscoverSessions(),
         api.listFavorites(),
         api.listPlaylists(),
-        api.getStatus(),
       ]);
       setSessions(sessList);
       setFavorites(favList);
       setPlaylists(playlistList);
-      setStatus(st);
     } catch {
       // Backend might be starting
     }
@@ -164,8 +157,6 @@ export default function HomePage() {
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, sending]);
-
-  const llmReady = Boolean(status?.llm_configured);
 
   const handleNewChat = () => {
     if (audioRef.current) {
@@ -417,22 +408,6 @@ export default function HomePage() {
           )}
         </div>
       </div>
-
-      <div className="pt-4 border-t border-softwhite/[0.08]">
-        <button
-          type="button"
-          onClick={() => setKeyModalOpen(true)}
-          className="flex w-full items-center justify-between rounded-xl border border-softwhite/[0.08] bg-slate-surface/70 px-3 py-2.5 font-ui text-xs text-muted hover:border-cyan-electric/35 hover:text-softwhite transition-colors"
-        >
-          <span className="flex items-center gap-2">
-            <KeyRound className="h-3.5 w-3.5 text-cyan-electric" />
-            Source IA
-          </span>
-          <span className="text-[11px] text-mint font-semibold">
-            {llmReady ? "Actif" : "Configurer"}
-          </span>
-        </button>
-      </div>
     </div>
   );
 
@@ -541,21 +516,6 @@ export default function HomePage() {
                   </span>
                 </div>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setKeyModalOpen(true)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-ui text-xs font-medium transition-all ${
-                  llmReady
-                    ? "border-softwhite/10 bg-slate-surface text-muted hover:border-cyan-electric/40 hover:text-softwhite"
-                    : "border-cyan-electric/45 bg-cyan-electric/10 text-cyan-electric hover:bg-cyan-electric/20"
-                }`}
-              >
-                <KeyRound className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">
-                  {llmReady ? "API Ready" : "Configure Key"}
-                </span>
-              </button>
             </div>
           </header>
 
@@ -1109,16 +1069,6 @@ export default function HomePage() {
             </main>
           )}
         </div>
-
-        <AnimatePresence>
-          {keyModalOpen && (
-            <ApiKeyModal
-              status={status}
-              onClose={() => setKeyModalOpen(false)}
-              onSaved={(newStatus) => setStatus(newStatus)}
-            />
-          )}
-        </AnimatePresence>
       </div>
     </MotionConfig>
   );
