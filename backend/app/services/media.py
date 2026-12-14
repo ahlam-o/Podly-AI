@@ -3,13 +3,14 @@ import shutil
 import subprocess
 from pathlib import Path
 from typing import Optional
-import imageio_ffmpeg
 
 
 def get_ffmpeg_exe() -> str:
     system_ffmpeg = shutil.which("ffmpeg")
     if system_ffmpeg:
         return system_ffmpeg
+    import imageio_ffmpeg
+
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 

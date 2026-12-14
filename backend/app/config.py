@@ -5,13 +5,16 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 ENV_PATH = BASE_DIR / ".env"
 
-STORAGE_DIR = BASE_DIR / "storage"
+IS_VERCEL = os.getenv("VERCEL") == "1"
+WRITABLE_DIR = Path("/tmp/podly-ai") if IS_VERCEL else BASE_DIR
+
+STORAGE_DIR = WRITABLE_DIR / "storage"
 UPLOADS_DIR = STORAGE_DIR / "uploads"
 AUDIO_DIR = STORAGE_DIR / "audio"
 CLIPS_DIR = STORAGE_DIR / "clips"
 THUMBNAILS_DIR = STORAGE_DIR / "thumbnails"
 SUBTITLES_DIR = STORAGE_DIR / "subtitles"
-DB_PATH = BASE_DIR / "podly.db"
+DB_PATH = WRITABLE_DIR / "podly.db"
 
 for directory in [
     STORAGE_DIR,
